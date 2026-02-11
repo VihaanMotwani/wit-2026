@@ -8,5 +8,9 @@ venv
 # cache
 __pycache__
 
+# frontend
+node_modules
+dist
+
 # misc docs
 agents.md

@@ -68,6 +68,7 @@ class BrowserAgent:
                 browser=self.browser,
                 extend_system_message=system_context or None,
                 max_failures=3,
+                validate_output=False,  # Skip judge — shaves 2+ LLM calls off latency
             )
             
             history = await agent.run(max_steps=25)

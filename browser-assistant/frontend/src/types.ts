@@ -144,3 +144,9 @@ export interface TaskInfo {
   status: "running" | "completed" | "failed";
   result?: string;
 }
+
+/* ------------------------------------------------------------------ */
+/*  Hub navigation                                                     */
+/* ------------------------------------------------------------------ */
+
+export type PageId = "assistant" | "games" | "community";

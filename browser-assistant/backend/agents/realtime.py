@@ -64,6 +64,12 @@ class RealtimeSession:
         self.openai_ws: Optional[websockets.WebSocketClientProtocol] = None
         self.is_running = False
 
+        # Task guard: prevent duplicate browser tasks
+        self._browser_task_running = False
+
+        # Audio muting: suppress mic input while assistant is speaking
+        self._assistant_speaking = False
+
         self.api_key = os.environ.get("OPENAI_API_KEY")
         if not self.api_key:
             raise ValueError("OPENAI_API_KEY environment variable is required")
@@ -100,7 +106,10 @@ class RealtimeSession:
             "personalize your responses and tasks.\n\n"
             "When the user tells you a preference or something to remember, acknowledge it "
             "naturally — it will be automatically saved.\n\n"
-            "Keep responses concise since this is a voice interface."
+            "Keep responses concise since this is a voice interface.\n\n"
+            "IMPORTANT: If a browser task is already running, do NOT call "
+            "execute_browser_task again. Wait for the current task to finish and "
+            "then report its result."
         )
 
         if context:
@@ -117,7 +126,9 @@ class RealtimeSession:
                     "Execute a task in a real web browser. Use this for ANY browser "
                     "interaction: searching, navigating, clicking links, playing videos, "
                     "filling forms, ordering food, skipping ads, scrolling, signing in, "
-                    "and any other web automation."
+                    "and any other web automation. "
+                    "IMPORTANT: Only call this once per task. If a browser task is "
+                    "already in progress, do NOT call this again."
                 ),
                 "parameters": {
                     "type": "object",
@@ -195,27 +206,31 @@ class RealtimeSession:
                 msg_type = msg.get("type", "")
 
                 if msg_type == "audio.append":
-                    await self.openai_ws.send(json.dumps({
+                    # Suppress mic audio while assistant is speaking to
+                    # prevent echo feedback triggering false turns.
+                    if self._assistant_speaking:
+                        continue
+                    await self._send_openai({
                         "type": "input_audio_buffer.append",
                         "audio": msg["audio"],
-                    }))
+                    })
 
                 elif msg_type == "audio.commit":
-                    await self.openai_ws.send(json.dumps({
+                    await self._send_openai({
                         "type": "input_audio_buffer.commit",
-                    }))
+                    })
 
                 elif msg_type == "input.text":
                     # Inject a text message and request a response
-                    await self.openai_ws.send(json.dumps({
+                    await self._send_openai({
                         "type": "conversation.item.create",
                         "item": {
                             "type": "message",
                             "role": "user",
                             "content": [{"type": "input_text", "text": msg["text"]}],
                         },
-                    }))
-                    await self.openai_ws.send(json.dumps({"type": "response.create"}))
+                    })
+                    await self._send_openai({"type": "response.create"})
 
         except Exception:
             self.is_running = False
@@ -238,11 +253,17 @@ class RealtimeSession:
                     await self._send_client({"type": "session.ready"})
 
                 elif msg_type == "response.audio.delta":
+                    # Mark that assistant is speaking — suppress mic input
+                    self._assistant_speaking = True
                     delta = data.get("delta", "")
                     if delta:
                         await self._send_client({"type": "audio.delta", "audio": delta})
 
                 elif msg_type == "response.audio.done":
+                    # Assistant finished speaking — flush any echo that
+                    # accumulated in the input buffer, then re-enable mic
+                    self._assistant_speaking = False
+                    await self._flush_input_buffer()
                     await self._send_client({"type": "audio.done"})
 
                 elif msg_type == "response.audio_transcript.delta":
@@ -309,9 +330,28 @@ class RealtimeSession:
         except Exception:
             self.is_running = False
 
+    async def _send_openai(self, payload: dict):
+        """Send a JSON message to OpenAI, safely handling closed connections."""
+        if not self.is_running or not self.openai_ws:
+            return
+        try:
+            await self.openai_ws.send(json.dumps(payload))
+        except websockets.ConnectionClosed:
+            logger.info("OpenAI WebSocket closed during send")
+            self.is_running = False
+
+    async def _flush_input_buffer(self):
+        """
+        Clear the OpenAI input audio buffer.
+
+        Called after assistant finishes speaking to discard any echo
+        or ambient noise that was captured during playback.
+        """
+        await self._send_openai({"type": "input_audio_buffer.clear"})
+
     async def _send_session_update(self):
         """Configure the OpenAI Realtime session with system prompt, tools, and VAD."""
-        await self.openai_ws.send(json.dumps({
+        await self._send_openai({
             "type": "session.update",
             "session": {
                 "modalities": ["text", "audio"],
@@ -322,20 +362,33 @@ class RealtimeSession:
                 "input_audio_transcription": {"model": "whisper-1"},
                 "turn_detection": {
                     "type": "server_vad",
-                    "threshold": 0.5,
+                    "threshold": 0.65,
                     "prefix_padding_ms": 300,
-                    "silence_duration_ms": 500,
+                    "silence_duration_ms": 1000,
                 },
                 "tools": self._get_tools(),
                 "tool_choice": "auto",
             },
-        }))
+        })
 
     async def _handle_function_call(self, name: str, call_id: str, arguments: dict):
         """Handle function calls from the model."""
         if name == "execute_browser_task":
             task = arguments.get("task", "")
+
+            # ── Task guard: reject if a browser task is already running ──
+            if self._browser_task_running:
+                logger.warning(
+                    f"Duplicate browser task rejected (already running): {task}"
+                )
+                await self._send_function_result(
+                    call_id,
+                    "A browser task is already in progress. Please wait for it to finish.",
+                )
+                return
+
             logger.info(f"Browser task requested: {task}")
+            self._browser_task_running = True
             await self._send_client({
                 "type": "task.started",
                 "name": "execute_browser_task",
@@ -383,26 +436,31 @@ class RealtimeSession:
 
         except Exception as e:
             logger.error(f"Browser task error: {e}")
-            await self._send_function_result(call_id, f"Task failed: {e}")
-            await self._send_client({
-                "type": "task.completed",
-                "name": "execute_browser_task",
-                "task": task,
-                "success": False,
-                "result": str(e),
-            })
+            # Safely attempt to report the failure — connection may be closed
+            try:
+                await self._send_function_result(call_id, f"Task failed: {e}")
+                await self._send_client({
+                    "type": "task.completed",
+                    "name": "execute_browser_task",
+                    "task": task,
+                    "success": False,
+                    "result": str(e),
+                })
+            except Exception:
+                logger.warning("Could not report browser task failure to client")
+
+        finally:
+            # Always clear the task guard so new tasks can run
+            self._browser_task_running = False
 
     async def _send_function_result(self, call_id: str, output: str):
         """Send a function call result back to OpenAI and trigger a new response."""
-        if not self.openai_ws:
-            return
-
-        await self.openai_ws.send(json.dumps({
+        await self._send_openai({
             "type": "conversation.item.create",
             "item": {
                 "type": "function_call_output",
                 "call_id": call_id,
                 "output": output,
             },
-        }))
-        await self.openai_ws.send(json.dumps({"type": "response.create"}))
+        })
+        await self._send_openai({"type": "response.create"})

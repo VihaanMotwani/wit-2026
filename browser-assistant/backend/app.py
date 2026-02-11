@@ -25,6 +25,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from openai import AsyncOpenAI
 
 from models import (
@@ -383,3 +384,29 @@ async def realtime_voice(ws: WebSocket):
         logger.info("Client disconnected from realtime session")
     except Exception as e:
         logger.error(f"Realtime session error: {e}")
+
+
+# ---------------------------------------------------------------------------
+# Static frontend (production build)
+# ---------------------------------------------------------------------------
+
+FRONTEND_DIST = Path(__file__).parent.parent / "frontend" / "dist"
+
+
+@app.get("/", include_in_schema=False)
+async def serve_frontend():
+    """Serve the frontend SPA index.html (production build)."""
+    index = FRONTEND_DIST / "index.html"
+    if index.exists():
+        return FileResponse(index, media_type="text/html")
+    # Fallback: show API docs if no frontend build exists
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse("/docs")
+
+
+if FRONTEND_DIST.exists():
+    app.mount(
+        "/assets",
+        StaticFiles(directory=FRONTEND_DIST / "assets"),
+        name="frontend-assets",
+    )

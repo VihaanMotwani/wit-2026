@@ -1,0 +1,271 @@
+.container {
+    min-height: 100vh;
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2rem;
+}
+
+/* ---------- Header ---------- */
+.header {
+    width: 100%;
+    max-width: 860px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.25rem 2rem;
+    background: var(--surface);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color);
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.headerRight {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.5rem;
+}
+
+.title {
+    font-size: 1.75rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.turnBadge {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 1.2rem;
+    border-radius: 999px;
+    border: 3px solid;
+    background: rgba(0, 0, 0, 0.2);
+    white-space: nowrap;
+}
+
+.myColorBadge {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 1rem;
+    border-radius: 999px;
+    border: 2px solid;
+    background: rgba(0, 0, 0, 0.15);
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.turnDot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.turnText {
+    font-size: 1rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+/* ---------- Game Area ---------- */
+.gameArea {
+    display: flex;
+    gap: 3rem;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+/* ---------- Sidebar (Dice + Controls) ---------- */
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 2rem;
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-color);
+    min-width: 220px;
+}
+
+.hint {
+    font-size: 1.05rem;
+    color: var(--text-secondary);
+    text-align: center;
+    font-weight: 600;
+    animation: fadeIn 0.3s ease;
+}
+
+.rollBtn {
+    width: 100%;
+    padding: 1.2rem 2rem;
+    background: var(--primary);
+    color: #fff;
+    font-size: 1.2rem;
+    font-weight: 800;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    transition: background 0.15s ease, transform 0.15s ease;
+    min-height: var(--tap-target);
+}
+
+.rollBtn:hover:not(:disabled) {
+    background: var(--primary-hover);
+    transform: translateY(-2px);
+}
+
+.rollBtn:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.rollBtn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+/* ---------- Reset & Back Buttons ---------- */
+.resetBtn {
+    width: 100%;
+    padding: 1rem 2rem;
+    background: var(--danger);
+    color: #fff;
+    font-size: 1.05rem;
+    font-weight: 700;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    transition: background 0.15s ease, transform 0.15s ease;
+    min-height: var(--tap-target);
+}
+
+.resetBtn:hover {
+    background: #dc2626;
+    transform: translateY(-2px);
+}
+
+.resetBtn:active {
+    transform: translateY(0);
+}
+
+.backBtn {
+    width: 100%;
+    padding: 1rem 2rem;
+    background: var(--surface-hover);
+    color: var(--text-main);
+    font-size: 1.05rem;
+    font-weight: 700;
+    border: 1px solid var(--border-color);
+    border-radius: 50px;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    transition: background 0.15s ease, transform 0.15s ease;
+    min-height: var(--tap-target);
+}
+
+.backBtn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    transform: translateY(-2px);
+}
+
+.backBtn:active {
+    transform: translateY(0);
+}
+
+/* ---------- Loading ---------- */
+.loading {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+}
+
+.loadingSpinner {
+    width: 40px;
+    height: 40px;
+    border: 4px solid var(--border-color);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+.loadingText {
+    color: var(--text-secondary);
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.modeTag {
+    font-size: .85rem;
+    color: var(--accent);
+    font-weight: 700;
+    text-align: center;
+    padding: .4rem .8rem;
+    border: 1px solid var(--accent);
+    border-radius: 20px;
+    opacity: .85;
+}
+
+/* ---------- Scaled UI Mode (Neuro / Motor) ---------- */
+.container.scaled .gameArea {
+    transform: scale(1.12);
+    transition: transform 0.3s ease;
+    margin-top: 2rem;
+    margin-bottom: 2rem;
+}
+
+.container.scaled .title,
+.container.scaled .rollBtn,
+.container.scaled .resetBtn,
+.container.scaled .backBtn,
+.container.scaled .turnText,
+.container.scaled .hint,
+.container.scaled .modeTag {
+    letter-spacing: 0.07em;
+}
+
+.container.scaled .rollBtn,
+.container.scaled .resetBtn,
+.container.scaled .backBtn {
+    font-size: 1.25rem;
+    padding: 1.4rem 2.2rem;
+}
+
+.container.scaled .title {
+    font-size: 2.2rem;
+    margin-bottom: 1rem;
+}

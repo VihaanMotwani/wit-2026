@@ -1,0 +1,157 @@
+/* ═══════════════════════════════════════
+   Design System — Matching Wit Platform
+   Default: Dark theme
+   ═══════════════════════════════════════ */
+
+:root {
+  /* ── Dark Theme (Default) ── */
+  --background: #121218;
+  --surface: #1e1e2a;
+  --surface-hover: #2a2a38;
+
+  --primary: #4F6EF7;
+  --primary-hover: #6B8AF9;
+
+  --accent: #f59e0b;
+  --accent-hover: #fbbf24;
+
+  --success: #10b981;
+  --danger: #ef4444;
+
+  --text-main: #e5e5ea;
+  --text-secondary: #8e8e93;
+
+  /* ── Typography ── */
+  --font-main: 'Inter', Arial, Helvetica, sans-serif;
+  --text-xl: 3.5rem;
+  --text-lg: 2rem;
+  --text-md: 1.25rem;
+
+  /* ── Radii ── */
+  --radius-lg: 20px;
+  --radius-md: 12px;
+
+  /* ── Spacing for Motor Accessibility ── */
+  --tap-target: 64px;
+
+  /* ── Borders ── */
+  --border-color: #2e2e3a;
+  --border-color-soft: #232330;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--text-main);
+  font-family: var(--font-main);
+  overflow-x: hidden;
+  min-height: 100vh;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* ═══════════════════════════════════════
+   Light Theme
+   ═══════════════════════════════════════ */
+.theme-light {
+  --background: #f2f2f7;
+  --surface: #ffffff;
+  --surface-hover: #e8e8ed;
+
+  --primary: #4F6EF7;
+  --primary-hover: #3d5ce0;
+
+  --text-main: #1a1a1a;
+  --text-secondary: #8e8e93;
+
+  --border-color: #d1d1d6;
+  --border-color-soft: #e0e0e5;
+
+  --success: #059669;
+  --danger: #dc2626;
+
+  --button-text: #ffffff;
+}
+
+/* ═══════════════════════════════════════
+   Contrast Theme (High Contrast)
+   ═══════════════════════════════════════ */
+.theme-contrast {
+  --background: #0a0a10;
+  --surface: #161620;
+  --surface-hover: #222230;
+
+  --primary: #6B8AF9;
+  --primary-hover: #8BA4FF;
+
+  --text-main: #ffffff;
+  --text-secondary: #a0a0aa;
+
+  --border-color: #4a4a58;
+  --border-color-soft: #3a3a48;
+
+  --success: #34d399;
+  --danger: #f87171;
+}
+
+/* ── Accessibility Focus Styles (High Visibility) ── */
+:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* ── Typography Utility Classes ── */
+.hero-text {
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: 1.1;
+  margin-bottom: 2rem;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+}
+
+.section-title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  margin-bottom: 1.5rem;
+}
+
+/* ── Button & Interactive Elements (Motor Accessible) ── */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary);
+  color: #fff;
+  font-size: var(--text-md);
+  font-weight: 700;
+  padding: 1.25rem 2.5rem;
+  border-radius: 50px;
+  text-decoration: none;
+  border: none;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.15s ease;
+  min-height: var(--tap-target);
+  min-width: 200px;
+}
+
+.btn-primary:hover {
+  background: var(--primary-hover);
+  transform: translateY(-2px);
+}
+
+.btn-primary:active {
+  transform: translateY(0);
+}
+
+/* ── Card utility ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+}

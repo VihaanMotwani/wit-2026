@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AbleLayer - Call</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Scripts (MediaPipe & Animation) -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"
+    defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"
+    defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"
+    defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous" defer></script>
+  <script src="anime.min.js" defer></script>
+
+  <!-- Styles -->
+  <link rel="stylesheet" type="text/css" href="styles.css" />
+</head>
+
+<body>
+
+  <!-- Overlay / Status Messages -->
+  <div id="overlay" hidden>
+    <div id="overlay-text" role="status" aria-live="polite"></div>
+  </div>
+
+  <!-- Application Header -->
+  <header class="app-header">
+    <div class="logo-area">
+      <a href="index.html" class="brand-small" aria-label="Back to Home">AbleLayer</a>
+    </div>
+
+    <div class="controls" role="group" aria-label="Meeting Controls">
+      <label for="room-input" class="visually-hidden"
+        style="position:absolute; width:1px; height:1px; overflow:hidden;">Room ID</label>
+      <input id="room-input" class="room-input" type="text" placeholder="Enter Room ID" aria-label="Room ID">
+
+      <button onclick="createRoom()" class="btn-primary" id="create-button" type="button">
+        Create Room
+      </button>
+      <button onclick="joinRoom()" class="btn-secondary" id="join-button" type="button">
+        Join Room
+      </button>
+      <button id="share-screen-button" class="btn-secondary" type="button" aria-label="Share Screen">
+        Share Screen
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Video Area -->
+  <main class="meet-area">
+    <div class="remote-container">
+      <video id="remote-video" autoplay playsinline aria-label="Remote Video"></video>
+      <canvas id="remote-mediapipes-output" aria-hidden="true"></canvas>
+      <div id="captions-container" class="captions-container" hidden></div>
+    </div>
+    <video id="local-video" autoplay muted playsinline aria-label="Local Video"></video>
+  </main>
+
+  <!-- App Logic -->
+  <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js" defer></script>
+  <script src="script.js" defer></script>
+
+  <!-- MediaPipe Logic (Inline specific to this page) -->
+  <script type="module">
+    const remote_video = document.getElementById("remote-video");
+    const canvasElement = document.getElementById("remote-mediapipes-output");
+    const canvasCtx = canvasElement.getContext("2d");
+
+    let finger = {
+      thumb: { angle_sum: 0, straightness: 0 },
+      index: { angle_sum: 0, straightness: 0 },
+      middle: { angle_sum: 0, straightness: 0 },
+      ring: { angle_sum: 0, straightness: 0 },
+      pinky: { angle_sum: 0, straightness: 0 },
+    };
+
+    function onResults(results) {
+      canvasCtx.save();
+      canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+      canvasCtx.drawImage(
+        results.image,
+        0,
+        0,
+        canvasElement.width,
+        canvasElement.height
+      );
+      if (results.multiHandLandmarks) {
+        for (const landmarks of results.multiHandLandmarks) {
+          if (landmarks.length == 21) {
+            drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, {
+              color: "#2563EB", // AbleLayer Primary
+              lineWidth: 1,
+            });
+            drawLandmarks(canvasCtx, landmarks, {
+              color: "#38BDF8", // AbleLayer Accent
+              lineWidth: 1,
+            });
+
+            const L = landmarks;
+            for (let i = 0; i < L.length; i++) {
+              L[i].x -= L[0].x;
+              L[i].y -= L[0].y;
+              L[i].z -= L[0].z;
+            }
+            // angles made here
+            finger.thumb.angle_sum =
+              angle(L[1], L[2], L[3]) + angle(L[2], L[3], L[4]);
+            finger.index.angle_sum =
+              angle(L[5], L[6], L[7]) + angle(L[6], L[7], L[8]);
+            finger.middle.angle_sum =
+              angle(L[9], L[10], L[11]) + angle(L[10], L[11], L[12]);
+            finger.ring.angle_sum =
+              angle(L[13], L[14], L[15]) + angle(L[14], L[15], L[16]);
+            finger.pinky.angle_sum =
+              angle(L[17], L[18], L[19]) + angle(L[18], L[19], L[20]);
+            let index_middle_tip_dist = distance3d(
+              L[8].x,
+              L[8].y,
+              L[8].z,
+              L[12].x,
+              L[12].y,
+              L[12].z
+            );
+
+            let predicted_letter = letter(
+              finger.thumb.angle_sum,
+              finger.index.angle_sum,
+              finger.middle.angle_sum,
+              finger.ring.angle_sum,
+              finger.pinky.angle_sum,
+              index_middle_tip_dist
+            );
+            canvasCtx.font = "bold 20px Outfit, sans-serif";
+            canvasCtx.fillStyle = "#38BDF8";
+
+
+            canvasCtx.font = "bold 60px Outfit, sans-serif";
+            canvasCtx.fillStyle = "#2563EB";
+            canvasCtx.shadowColor = "rgba(255,255,255,0.8)";
+            canvasCtx.shadowBlur = 4;
+            canvasCtx.fillText(predicted_letter, 20, canvasElement.height - 20);
+          }
+        }
+      }
+      canvasCtx.restore();
+    }
+
+    const hands = new Hands({
+      locateFile: (file) => {
+        return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+      },
+    });
+    hands.setOptions({
+      maxNumHands: 1,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.3,
+    });
+    hands.onResults(onResults);
+
+    const doSomethingWithFrame = async (now, metadata) => {
+      await hands.send({ image: remote_video });
+      remote_video.requestVideoFrameCallback(doSomethingWithFrame);
+    };
+
+    remote_video.requestVideoFrameCallback(doSomethingWithFrame);
+
+    function distance3d(x1, y1, z1, x2, y2, z2) {
+      return Math.sqrt(
+        Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2) + Math.pow(z2 - z1, 2)
+      );
+    }
+
+    function angle(l1, l2, l3) {
+      const v1 = [l2.x - l1.x, l2.y - l1.y, l2.z - l1.z];
+      const v2 = [l3.x - l2.x, l3.y - l2.y, l3.z - l2.z];
+      const dotproduct = v1.reduce((a, b, i) => a + b * v2[i], 0);
+      const v1_mag = Math.hypot(v1[0], v1[1], v1[2]);
+      const v2_mag = Math.hypot(v2[0], v2[1], v2[2]);
+      const rad = Math.acos(dotproduct / (v1_mag * v2_mag));
+      return (rad * 180) / Math.PI;
+    }
+
+    function letter(thumb, index, middle, ring, pinky, tip_dist) {
+      if (index > 50 && middle > 50 && ring > 50 && pinky > 50) {
+        if (middle <= 170 && ring <= 170) {
+          if (thumb > 80) {
+            return "C";
+          } else {
+            return "O";
+          }
+        }
+        if (thumb > 80) {
+          return "E";
+        } else if (thumb > 20 && thumb <= 80) {
+          return "T";
+        } else {
+          return "A";
+        }
+      }
+      if (middle > 50 && ring > 50 && pinky > 50) {
+        if (thumb > 70) {
+          return "D";
+        } else {
+          return "L";
+        }
+      }
+      if (index > 50 && middle > 50 && ring > 50) {
+        if (thumb > 70) {
+          return "I";
+        } else {
+          return "Y";
+        }
+      }
+      if (ring > 50 && pinky > 50) {
+        if (thumb > 70) {
+          if (tip_dist > 0.2) {
+            return "V";
+          } else {
+            return "U";
+          }
+        } else {
+          if (tip_dist > 0.2) {
+            return "K";
+          } else {
+            return "H";
+          }
+        }
+      }
+      if (middle > 70 && ring > 70) {
+        if (thumb < 20) {
+          return "Love You";
+        }
+      }
+      if (pinky > 50) {
+        if (thumb > 20) {
+          return "W";
+        }
+      }
+      if (index > 50) {
+        if (thumb > 20) {
+          return "F";
+        }
+      }
+      if (thumb > 40) {
+        return "B";
+      }
+      if (thumb > 15) {
+        return "Hi";
+      }
+      return "";
+    }
+  </script>
+</body>
+
+</html>

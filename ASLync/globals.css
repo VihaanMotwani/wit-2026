@@ -1,0 +1,92 @@
+:root {
+    /* Brand Colors - Professional Slate/Blue Theme */
+    --color-primary: #2563EB;
+    /* Royal Blue */
+    --color-primary-dark: #1D4ED8;
+    --color-secondary: #0F172A;
+    /* Dark Slate */
+    --color-accent: #38BDF8;
+    /* Light Blue for highlights */
+
+    /* Backgrounds */
+    --bg-dark: #F8FAFC;
+    /* Light Slate / Off-white for professional look */
+    --bg-card: #FFFFFF;
+    --bg-glass: rgba(255, 255, 255, 0.9);
+
+    /* Typography */
+    --font-heading: 'Outfit', sans-serif;
+    --font-body: 'Outfit', sans-serif;
+
+    /* Text Colors */
+    --text-main: #0F172A;
+    /* Dark text for light background */
+    --text-muted: #64748B;
+    --text-inverse: #FFFFFF;
+
+    /* Spacing */
+    --space-sm: 8px;
+    --space-md: 16px;
+    --space-lg: 32px;
+    --space-xl: 64px;
+
+    /* Borders */
+    --radius-md: 8px;
+    --radius-lg: 16px;
+    --border-subtle: #E2E8F0;
+}
+
+/* Dark Mode Override for Video areas if needed, or stick to light theme for main UI */
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg-dark: #0F172A;
+        /* Dark Slate */
+        --bg-card: #1E293B;
+        --bg-glass: rgba(15, 23, 42, 0.9);
+        --text-main: #F1F5F9;
+        --text-muted: #94A3B8;
+        --border-subtle: #334155;
+    }
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    font-family: var(--font-body);
+    line-height: 1.6;
+    overflow-x: hidden;
+    transition: background-color 0.3s, color 0.3s;
+}
+
+/* Accessible Focus States */
+:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+/* Typography Utilities */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+a {
+    color: var(--color-primary);
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}

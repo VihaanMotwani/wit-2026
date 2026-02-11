@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wit — Audio Test Client</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f0f0f; color: #e0e0e0;
+      display: flex; flex-direction: column; align-items: center;
+      min-height: 100vh; padding: 2rem;
+    }
+    h1 { font-size: 1.4rem; margin-bottom: 0.25rem; }
+    .subtitle { color: #888; font-size: 0.85rem; margin-bottom: 1.5rem; }
+    .controls { display: flex; gap: 0.75rem; margin-bottom: 1.5rem; flex-wrap: wrap; justify-content: center; }
+    button {
+      padding: 0.6rem 1.4rem; border: none; border-radius: 8px;
+      font-size: 0.9rem; cursor: pointer; font-weight: 500;
+      transition: opacity 0.15s;
+    }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button:hover:not(:disabled) { opacity: 0.85; }
+    #btnConnect { background: #2563eb; color: #fff; }
+    #btnDisconnect { background: #dc2626; color: #fff; }
+    #btnMic { background: #16a34a; color: #fff; }
+    #btnMicStop { background: #ea580c; color: #fff; }
+    #btnText { background: #7c3aed; color: #fff; }
+    .status {
+      padding: 0.4rem 0.8rem; border-radius: 6px; font-size: 0.8rem;
+      margin-bottom: 1rem; background: #1a1a1a; border: 1px solid #333;
+    }
+    .status .dot {
+      display: inline-block; width: 8px; height: 8px;
+      border-radius: 50%; margin-right: 6px; vertical-align: middle;
+    }
+    .dot.off { background: #555; }
+    .dot.connecting { background: #eab308; }
+    .dot.on { background: #22c55e; }
+    .dot.mic { background: #f97316; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+    #textInput {
+      display: flex; gap: 0.5rem; margin-bottom: 1rem; width: 100%; max-width: 600px;
+    }
+    #textInput input {
+      flex: 1; padding: 0.5rem 0.75rem; border-radius: 6px;
+      border: 1px solid #444; background: #1a1a1a; color: #e0e0e0;
+      font-size: 0.9rem;
+    }
+    .log {
+      width: 100%; max-width: 600px; flex: 1;
+      background: #1a1a1a; border: 1px solid #333; border-radius: 8px;
+      padding: 1rem; overflow-y: auto; font-size: 0.82rem;
+      font-family: "SF Mono", "Fira Code", monospace; line-height: 1.6;
+    }
+    .log .user { color: #60a5fa; }
+    .log .assistant { color: #34d399; }
+    .log .system { color: #888; }
+    .log .error { color: #f87171; }
+    .log .task { color: #c084fc; }
+  </style>
+</head>
+<body>
+  <h1>Wit Audio Test Client</h1>
+  <p class="subtitle">Tests the <code>/ws/realtime</code> endpoint</p>
+
+  <div class="status">
+    <span class="dot off" id="dot"></span>
+    <span id="statusText">Disconnected</span>
+  </div>
+
+  <div class="controls">
+    <button id="btnConnect">Connect</button>
+    <button id="btnDisconnect" disabled>Disconnect</button>
+    <button id="btnMic" disabled>🎤 Start Mic</button>
+    <button id="btnMicStop" disabled>⏹ Stop Mic</button>
+  </div>
+
+  <div id="textInput">
+    <input type="text" id="txtMsg" placeholder="Or type a message…" disabled />
+    <button id="btnText" disabled>Send</button>
+  </div>
+
+  <div class="log" id="log"></div>
+
+  <script>
+    // ─── Config ───────────────────────────────────────────────────────
+    const WS_URL = "ws://localhost:8000/ws/realtime";
+    const SAMPLE_RATE = 24000;
+    const CHUNK_SAMPLES = 4096;  // Must be a power of 2 for ScriptProcessorNode
+
+    // ─── State ────────────────────────────────────────────────────────
+    let ws = null;
+    let micStream = null;
+    let audioCtx = null;
+    let processor = null;
+    let playbackCtx = null;
+    let playbackBuffer = [];
+    let playbackScheduledTime = 0;
+    let partialTranscript = "";
+
+    // ─── DOM ──────────────────────────────────────────────────────────
+    const dot        = document.getElementById("dot");
+    const statusText = document.getElementById("statusText");
+    const btnConnect    = document.getElementById("btnConnect");
+    const btnDisconnect = document.getElementById("btnDisconnect");
+    const btnMic        = document.getElementById("btnMic");
+    const btnMicStop    = document.getElementById("btnMicStop");
+    const btnText       = document.getElementById("btnText");
+    const txtMsg        = document.getElementById("txtMsg");
+    const logEl         = document.getElementById("log");
+
+    // ─── Logging ──────────────────────────────────────────────────────
+    function log(text, cls = "system") {
+      const div = document.createElement("div");
+      div.className = cls;
+      div.textContent = text;
+      logEl.appendChild(div);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function setStatus(label, state) {
+      statusText.textContent = label;
+      dot.className = "dot " + state;
+    }
+
+    // ─── WebSocket ────────────────────────────────────────────────────
+    btnConnect.onclick = () => {
+      setStatus("Connecting…", "connecting");
+      log("Connecting to " + WS_URL);
+      ws = new WebSocket(WS_URL);
+
+      ws.onopen = () => {
+        setStatus("Connected (waiting for session…)", "connecting");
+        log("WebSocket open");
+        btnConnect.disabled = true;
+        btnDisconnect.disabled = false;
+        btnText.disabled = false;
+        txtMsg.disabled = false;
+      };
+
+      ws.onclose = () => {
+        cleanup();
+        log("WebSocket closed");
+      };
+
+      ws.onerror = (e) => {
+        log("WebSocket error: " + (e.message || "unknown"), "error");
+      };
+
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        handleServerMessage(msg);
+      };
+    };
+
+    btnDisconnect.onclick = () => {
+      if (ws) ws.close();
+      cleanup();
+    };
+
+    function cleanup() {
+      stopMic();
+      setStatus("Disconnected", "off");
+      btnConnect.disabled = false;
+      btnDisconnect.disabled = true;
+      btnMic.disabled = true;
+      btnMicStop.disabled = true;
+      btnText.disabled = true;
+      txtMsg.disabled = true;
+      ws = null;
+    }
+
+    // ─── Handle server messages ───────────────────────────────────────
+    function handleServerMessage(msg) {
+      switch (msg.type) {
+        case "session.created":
+          log("Session created");
+          break;
+
+        case "session.ready":
+          setStatus("Ready — start speaking", "on");
+          log("Session ready ✓");
+          btnMic.disabled = false;
+          break;
+
+        case "audio.delta":
+          playAudioChunk(msg.audio);
+          break;
+
+        case "audio.done":
+          // audio finished for this turn
+          break;
+
+        case "transcript.delta":
+          partialTranscript += msg.delta;
+          break;
+
+        case "transcript.done":
+          if (msg.role === "user") {
+            log("[You] " + msg.text, "user");
+          } else {
+            log("[Wit] " + msg.text, "assistant");
+          }
+          partialTranscript = "";
+          break;
+
+        case "task.started":
+          log("⏳ Browser task started: " + msg.task, "task");
+          break;
+
+        case "task.completed":
+          const icon = msg.success ? "✅" : "❌";
+          log(`${icon} Task ${msg.success ? "completed" : "failed"}: ${msg.result}`, "task");
+          break;
+
+        case "error":
+          log("Error: " + msg.message, "error");
+          break;
+
+        default:
+          // ignore unhandled message types
+          break;
+      }
+    }
+
+    // ─── Text input ───────────────────────────────────────────────────
+    btnText.onclick = sendText;
+    txtMsg.addEventListener("keydown", (e) => { if (e.key === "Enter") sendText(); });
+
+    function sendText() {
+      const text = txtMsg.value.trim();
+      if (!text || !ws) return;
+      ws.send(JSON.stringify({ type: "input.text", text }));
+      log("[You] " + text, "user");
+      txtMsg.value = "";
+    }
+
+    // ─── Microphone capture ───────────────────────────────────────────
+    btnMic.onclick = startMic;
+    btnMicStop.onclick = stopMic;
+
+    async function startMic() {
+      try {
+        // Request mic access
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { sampleRate: SAMPLE_RATE, channelCount: 1, echoCancellation: true }
+        });
+
+        // Create AudioContext at 24 kHz — browser resamples automatically
+        audioCtx = new AudioContext({ sampleRate: SAMPLE_RATE });
+        const source = audioCtx.createMediaStreamSource(micStream);
+
+        // ScriptProcessor to grab PCM chunks
+        processor = audioCtx.createScriptProcessor(CHUNK_SAMPLES, 1, 1);
+        processor.onaudioprocess = (e) => {
+          if (!ws || ws.readyState !== WebSocket.OPEN) return;
+          const float32 = e.inputBuffer.getChannelData(0);
+          const int16 = float32ToInt16(float32);
+          const b64 = arrayBufferToBase64(int16.buffer);
+          ws.send(JSON.stringify({ type: "audio.append", audio: b64 }));
+        };
+
+        source.connect(processor);
+        processor.connect(audioCtx.destination);  // required for onaudioprocess to fire
+
+        setStatus("Listening…", "mic");
+        log("🎤 Microphone active");
+        btnMic.disabled = true;
+        btnMicStop.disabled = false;
+      } catch (err) {
+        log("Mic error: " + err.message, "error");
+      }
+    }
+
+    function stopMic() {
+      if (processor) { processor.disconnect(); processor = null; }
+      if (audioCtx)  { audioCtx.close(); audioCtx = null; }
+      if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        btnMic.disabled = false;
+      }
+      btnMicStop.disabled = true;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        setStatus("Ready — start speaking", "on");
+      }
+      log("🎤 Microphone stopped");
+    }
+
+    // ─── Audio playback ───────────────────────────────────────────────
+    function playAudioChunk(base64) {
+      if (!playbackCtx) {
+        playbackCtx = new AudioContext({ sampleRate: SAMPLE_RATE });
+      }
+
+      const arrayBuf = base64ToArrayBuffer(base64);
+      const int16 = new Int16Array(arrayBuf);
+      const float32 = int16ToFloat32(int16);
+
+      const buffer = playbackCtx.createBuffer(1, float32.length, SAMPLE_RATE);
+      buffer.getChannelData(0).set(float32);
+
+      const src = playbackCtx.createBufferSource();
+      src.buffer = buffer;
+      src.connect(playbackCtx.destination);
+
+      // Schedule chunks sequentially to avoid gaps
+      const now = playbackCtx.currentTime;
+      const startAt = Math.max(now, playbackScheduledTime);
+      src.start(startAt);
+      playbackScheduledTime = startAt + buffer.duration;
+    }
+
+    // ─── Conversion helpers ───────────────────────────────────────────
+    function float32ToInt16(float32) {
+      const int16 = new Int16Array(float32.length);
+      for (let i = 0; i < float32.length; i++) {
+        const s = Math.max(-1, Math.min(1, float32[i]));
+        int16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+      }
+      return int16;
+    }
+
+    function int16ToFloat32(int16) {
+      const float32 = new Float32Array(int16.length);
+      for (let i = 0; i < int16.length; i++) {
+        float32[i] = int16[i] / (int16[i] < 0 ? 0x8000 : 0x7FFF);
+      }
+      return float32;
+    }
+
+    function arrayBufferToBase64(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let binary = "";
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      return btoa(binary);
+    }
+
+    function base64ToArrayBuffer(base64) {
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return bytes.buffer;
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClearView - Accessibility Redesign</title>
+  <style>
+    /* Reset */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    /* Minimal monochrome design - WCAG AAA compliant */
+    body {
+      width: 380px;
+      min-height: 500px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", sans-serif;
+      background: #FFFFFF;
+      color: #000000;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* Sticky header */
+    .header {
+      position: sticky;
+      top: 0;
+      background: #FFFFFF;
+      border-bottom: 1px solid #E5E5E5;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 100;
+    }
+
+    .header-icon {
+      width: 20px;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .header-icon svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: #000000;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .header-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #000000;
+      letter-spacing: -0.02em;
+    }
+
+    /* Container */
+    .container {
+      padding: 16px;
+    }
+
+    /* Status strip */
+    .status-strip {
+      background: #F5F5F5;
+      border: 1px solid #E5E5E5;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #000000;
+      margin-bottom: 6px;
+    }
+
+    .status-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #999999;
+      flex-shrink: 0;
+    }
+
+    .status-dot.active {
+      background: #000000;
+    }
+
+    .status-label {
+      font-weight: 500;
+      min-width: 80px;
+    }
+
+    .status-value {
+      color: #666666;
+    }
+
+    /* Card */
+    .card {
+      border: 1px solid #E5E5E5;
+      border-radius: 8px;
+      padding: 14px;
+      margin-bottom: 16px;
+      background: #FFFFFF;
+    }
+
+    .card-heading {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #666666;
+      margin-bottom: 12px;
+    }
+
+    /* Control row */
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid #F0F0F0;
+    }
+
+    .control-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .control-row:first-child {
+      padding-top: 0;
+    }
+
+    .control-label {
+      font-size: 14px;
+      font-weight: 500;
+      color: #000000;
+    }
+
+    /* Toggle switch */
+    .toggle {
+      position: relative;
+      width: 42px;
+      height: 24px;
+      background: #E5E5E5;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.2s;
+      border: 1px solid #D0D0D0;
+    }
+
+    .toggle::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      background: #FFFFFF;
+      border-radius: 50%;
+      transition: transform 0.2s;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    }
+
+    .toggle.active {
+      background: #000000;
+      border-color: #000000;
+    }
+
+    .toggle.active::after {
+      transform: translateX(18px);
+    }
+
+    /* Checkbox */
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      cursor: pointer;
+    }
+
+    .checkbox {
+      width: 18px;
+      height: 18px;
+      border: 2px solid #000000;
+      border-radius: 3px;
+      cursor: pointer;
+      accent-color: #000000;
+    }
+
+    .checkbox-label {
+      font-size: 14px;
+      color: #000000;
+      cursor: pointer;
+    }
+
+    /* Button */
+    .button {
+      width: 100%;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #FFFFFF;
+      background: #000000;
+      border: 1px solid #000000;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: inherit;
+      min-height: 44px;
+    }
+
+    .button:hover {
+      background: #1A1A1A;
+    }
+
+    .button:active {
+      transform: scale(0.98);
+    }
+
+    .button:disabled {
+      background: #E5E5E5;
+      border-color: #E5E5E5;
+      color: #999999;
+      cursor: not-allowed;
+    }
+
+    .button:focus {
+      outline: 3px solid #000000;
+      outline-offset: 2px;
+    }
+
+    .button-secondary {
+      background: #FFFFFF;
+      border: 1px solid #D0D0D0;
+      color: #000000;
+    }
+
+    .button-secondary:hover {
+      background: #F5F5F5;
+    }
+
+    /* Input */
+    .input-group {
+      margin-bottom: 12px;
+    }
+
+    .input-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: #666666;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .input {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+      border: 1px solid #D0D0D0;
+      border-radius: 6px;
+      background: #FFFFFF;
+      color: #000000;
+      transition: border-color 0.2s;
+    }
+
+    .input:focus {
+      outline: none;
+      border-color: #000000;
+      box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.1);
+    }
+
+    .input-hint {
+      font-size: 11px;
+      color: #999999;
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+
+    /* Collapsible shortcuts */
+    .shortcuts {
+      border: 1px solid #E5E5E5;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .shortcuts-header {
+      padding: 12px 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #FAFAFA;
+      border-bottom: 1px solid #E5E5E5;
+      transition: background 0.2s;
+    }
+
+    .shortcuts-header:hover {
+      background: #F5F5F5;
+    }
+
+    .shortcuts-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #666666;
+    }
+
+    .shortcuts-chevron {
+      font-size: 12px;
+      color: #666666;
+      transition: transform 0.2s;
+    }
+
+    .shortcuts-chevron.open {
+      transform: rotate(180deg);
+    }
+
+    .shortcuts-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s ease;
+    }
+
+    .shortcuts-content.open {
+      max-height: 300px;
+    }
+
+    .shortcut-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid #F0F0F0;
+    }
+
+    .shortcut-row:last-child {
+      border-bottom: none;
+    }
+
+    .shortcut-key {
+      font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+      font-size: 12px;
+      padding: 4px 8px;
+      background: #F5F5F5;
+      border: 1px solid #E5E5E5;
+      border-radius: 4px;
+      color: #000000;
+      font-weight: 500;
+    }
+
+    .shortcut-desc {
+      font-size: 13px;
+      color: #666666;
+    }
+
+    /* Loading state */
+    .loading {
+      display: none;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border: 2px solid #E5E5E5;
+      border-top-color: #000000;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 12px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loading-text {
+      font-size: 13px;
+      color: #666666;
+    }
+
+    /* Footer */
+    .footer {
+      padding: 12px 16px;
+      text-align: center;
+      border-top: 1px solid #E5E5E5;
+    }
+
+    .footer-link {
+      font-size: 12px;
+      color: #000000;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .footer-link:hover {
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- Sticky header -->
+  <div class="header">
+    <div class="header-icon">
+      <svg viewBox="0 0 24 24">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+        <circle cx="12" cy="12" r="3"></circle>
+      </svg>
+    </div>
+    <div class="header-title">ClearView</div>
+  </div>
+
+  <!-- Main container -->
+  <div class="container">
+    <!-- Status strip -->
+    <div class="status-strip">
+      <div class="status-row">
+        <span class="status-label">Redesign</span>
+        <span class="status-dot" id="statusDot"></span>
+        <span class="status-value" id="statusValue">Checking...</span>
+      </div>
+    </div>
+
+    <!-- Controls card -->
+    <div class="card">
+      <div class="card-heading">Controls</div>
+
+      <div class="control-row">
+        <label class="control-label" for="toggleSwitch">Activate redesign</label>
+        <div class="toggle" id="toggleSwitch" role="switch" aria-checked="false" tabindex="0"></div>
+      </div>
+
+      <div class="checkbox-row">
+        <input type="checkbox" id="autoRedesign" class="checkbox" aria-label="Automatically redesign all pages">
+        <label for="autoRedesign" class="checkbox-label">Auto-redesign all pages</label>
+      </div>
+    </div>
+
+    <!-- Settings card -->
+    <div class="card">
+      <div class="card-heading">Settings</div>
+
+      <div class="input-group">
+        <label class="input-label" for="apiKeyInput">OpenAI API Key (Optional)</label>
+        <input
+          type="password"
+          id="apiKeyInput"
+          class="input"
+          placeholder="sk-proj-..."
+          aria-label="OpenAI API Key"
+        >
+        <div class="input-hint">Enables AI-powered content simplification</div>
+      </div>
+
+      <button class="button-secondary button" id="saveApiKey" aria-label="Save API key">
+        Save Key
+      </button>
+    </div>
+
+    <!-- Shortcuts -->
+    <div class="shortcuts">
+      <div class="shortcuts-header" id="shortcutsHeader">
+        <div class="shortcuts-title">Keyboard Shortcuts</div>
+        <div class="shortcuts-chevron" id="shortcutsChevron">▼</div>
+      </div>
+      <div class="shortcuts-content" id="shortcutsContent">
+        <div class="shortcut-row">
+          <span class="shortcut-desc">Toggle redesign</span>
+          <span class="shortcut-key">Alt+R</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading state -->
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <div class="loading-text">Transforming page...</div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <a class="footer-link" id="helpLink">Learn More</a>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

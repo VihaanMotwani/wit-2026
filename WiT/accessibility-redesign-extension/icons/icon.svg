@@ -1,0 +1,25 @@
+<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Clean white background -->
+  <rect width="128" height="128" fill="white"/>
+
+  <!-- Eye icon - minimal, monochrome -->
+  <g transform="translate(20, 44)">
+    <!-- Outer eye shape -->
+    <path d="M 4 20 Q 4 4, 44 4 T 84 20 T 44 36 T 4 20"
+          stroke="black"
+          stroke-width="6"
+          fill="none"
+          stroke-linecap="round"
+          stroke-linejoin="round"/>
+
+    <!-- Inner circle (pupil) -->
+    <circle cx="44" cy="20" r="12"
+            stroke="black"
+            stroke-width="6"
+            fill="none"/>
+
+    <!-- Center dot -->
+    <circle cx="44" cy="20" r="4"
+            fill="black"/>
+  </g>
+</svg>
